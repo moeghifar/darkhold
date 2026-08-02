@@ -88,8 +88,8 @@ func Vendor(dir string) ([]string, error) {
 		name string
 		body []byte
 	}{
-		{"00001_darkhold_up.sql", up},
-		{"00001_darkhold_down.sql", down},
+		{"20260802000001_darkhold_up.sql", up},
+		{"20260802000001_darkhold_down.sql", down},
 	}
 
 	written := make([]string, 0, len(files))

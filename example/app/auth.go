@@ -37,7 +37,7 @@ import (
 //     an object service that does the same validation and key derivation.
 //   - authProjections is hand-written. Milestone M1's Compile() derives exactly
 //     this from the x- annotations in each schema.
-//   - Nothing writes object_index (M3), so queries here go through unique_key
+//   - Nothing writes darkhold_object_index (M3), so queries here go through unique_key
 //     and the primary key only. That is not a limitation of the demo — it is how
 //     the hot paths are designed to work.
 type Auth struct {
@@ -118,7 +118,7 @@ type SignUpResult struct {
 // SignUp creates an account: a user, an email identity, a password credential,
 // an activation token, and the audit record — five objects in one transaction.
 //
-// A duplicate email surfaces as SQLSTATE 23505 on uq_objects_unique_key, which
+// A duplicate email surfaces as SQLSTATE 23505 on uq_darkhold_objects_unique_key, which
 // callers map to 409. There is no SELECT-before-INSERT: the index is the
 // enforcement point, and a pre-check would be racy.
 func (a *Auth) SignUp(ctx context.Context, email, password string) (SignUpResult, error) {
@@ -281,7 +281,7 @@ func (a *Auth) Login(ctx context.Context, email, password string) (LoginResult, 
 	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		w := a.writer(tx)
 
-		// ① identifier -> identity, one index hit on uq_objects_unique_key
+		// ① identifier -> identity, one index hit on uq_darkhold_objects_unique_key
 		identity, err := w.byUniqueKey(ctx, "user_identities:EMAIL|"+a.hashIdentity(normalizeEmail(email)))
 		if errors.Is(err, darkhold.ErrNotFound) {
 			// No user_id to attribute it to; the attempted identifier belongs in

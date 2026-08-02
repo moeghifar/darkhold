@@ -3,6 +3,9 @@
 Importing Darkhold into your own Go application. Your program owns `main`, the
 database handle, and the process; Darkhold contributes DDL and services.
 
+If you would rather copy the DDL and keep your own data layer, see
+[manual-integration.md](manual-integration.md).
+
 A complete, runnable version of everything below is in [`example/`](../example):
 
 ```sh
@@ -41,7 +44,9 @@ between a library and a framework:
 
 ## 1. The schema
 
-Darkhold needs three tables. Two ways to create them.
+Darkhold needs three tables. Two ways to create them — and if your application
+already has its own migrations, read the collision note at the end of this
+section before choosing.
 
 ### If you use bun's migrator
 
@@ -59,7 +64,8 @@ for _, m := range darkholdDDL.Sorted() {
     registry.Add(m)
 }
 
-// Your own migrations, numbered after Darkhold's 00001.
+// Your own migrations. Darkhold uses a 14-digit timestamp prefix, so a
+// hand-numbered sequence cannot collide with it — see below.
 registry.Discover(myMigrationsFS)
 
 migrator := migrate.NewMigrator(db, registry)
@@ -76,12 +82,60 @@ migrations directory and run them with goose, golang-migrate, Flyway, or psql:
 
 ```go
 up, down, err := darkhold.MigrationSQL()
-os.WriteFile("migrations/00001_darkhold_up.sql", up, 0o644)
+os.WriteFile("migrations/00001_darkhold_up.sql", up, 0o644)   // number it to fit your sequence
 os.WriteFile("migrations/00001_darkhold_down.sql", down, 0o644)
 ```
 
 The files contain `--bun:split` markers between statements. Those are SQL
 comments; every other tool ignores them.
+
+**Number them to fit your sequence.** The filenames above are a suggestion. If
+your migrations run `001…047`, call it `048_darkhold_up.sql`. You own the
+ordering; the only requirement is that it runs before anything touching
+Darkhold's tables.
+
+### If your application already has migrations
+
+This is the case worth thinking about for one minute, because getting it wrong
+fails *silently*.
+
+**bun identifies a migration by its numeric prefix alone.** `00001_init` and
+`00001_darkhold` are both named `00001`. If your application already applied its
+own `00001` and you then fold Darkhold's registry in, bun sees Darkhold's
+migration as already applied:
+
+```
+applied 0 migrations          <- reports success
+table host_first     ok
+table schemas        WAS NEVER CREATED
+table objects        WAS NEVER CREATED
+table object_index   WAS NEVER CREATED
+```
+
+No error. The failure surfaces later as `relation "schemas" does not exist` on
+the first Darkhold call, with a migration log that says everything is fine.
+
+Darkhold's migration is therefore numbered **`20260802000001`** — a 14-digit
+timestamp, which cannot collide with a hand-numbered `00001…00047` sequence.
+`TestAdoptedAfterHostMigrationsAlreadyRan` covers exactly this path.
+
+If your own migrations *also* use timestamps, check for a clash once when you
+merge the registries:
+
+```go
+seen := map[string]bool{}
+for _, m := range registry.Sorted() {
+    if seen[m.Name] {
+        return fmt.Errorf("migration prefix %q is used twice — "+
+            "one will be silently skipped", m.Name)
+    }
+    seen[m.Name] = true
+}
+```
+
+`migrations.Prefix` is exported for this. Or sidestep the whole question by
+vendoring the SQL with `MigrationSQL()` and numbering it yourself — then your
+migration tool sees one ordinary file and nothing is merged at runtime.
 
 ## 2. Wiring
 

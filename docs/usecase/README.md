@@ -32,7 +32,7 @@ Section 8 of the output is the whole user lifecycle:
    signed up Ada.Lovelace+…@Example.COM
      user 8d578334-…, state PENDING_ACTIVATION
      wrote users + user_identities + user_credentials + user_tokens + user_histories
-   duplicate email rejected: SQLSTATE 23505 on uq_objects_unique_key -> 409
+   duplicate email rejected: SQLSTATE 23505 on uq_darkhold_objects_unique_key -> 409
    login before activation refused (state gate)
    activated — state ACTIVE, activated_at set
    wrong password rejected (generic error, LOGIN_FAILED recorded)

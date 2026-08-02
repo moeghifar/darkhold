@@ -17,14 +17,14 @@ Runnable: [`example/app/auth.go`](../../example/app/auth.go), section 8 of
 | `user_histories` | 0..N | append-only, unbounded, separate retention |
 | `user_tokens` | 0..N | short-lived, one-time |
 
-Adding a content type is a row in `schemas`, so six types cost nothing
+Adding a content type is a row in `darkhold_schemas`, so six types cost nothing
 structurally.
 
 ### Why identities are split out
 
 This is the decision the rest of the model follows from.
 
-`objects.unique_key` enforces **one tuple per object**. Email and phone are two
+`darkhold_objects.unique_key` enforces **one tuple per object**. Email and phone are two
 *independent* constraints. Putting both on the user would give
 `users:<email>|<phone>`, which enforces only the pair — two accounts could share
 an email as long as their phones differed.
@@ -73,7 +73,7 @@ ever moves into Go, the type split needs revisiting first.
 All of it is enforced by exactly one index:
 
 ```sql
-CREATE UNIQUE INDEX uq_objects_unique_key ON objects(unique_key) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_darkhold_objects_unique_key ON darkhold_objects(unique_key) WHERE deleted_at IS NULL;
 ```
 
 Absent fields keep their position — `user_credentials:PASSWORD||<user_id>` has an
@@ -116,7 +116,7 @@ Phones normalize to E.164 by the same rule.
 
 Two rules behind that table:
 
-**`object_index` is a plaintext store.** Nothing in it is covered by encryption
+**`darkhold_object_index` is a plaintext store.** Nothing in it is covered by encryption
 at rest. Indexing a PII field would move that PII into a searchable plaintext
 table — so `encrypted_profile`, `secret` and `metadata` carry no `x-index`, ever.
 
@@ -138,7 +138,7 @@ user_tokens        ACTIVATION, HMAC(token), expires in 24h
 user_histories     USER_CREATED
 ```
 
-A duplicate email surfaces as SQLSTATE `23505` on `uq_objects_unique_key` →
+A duplicate email surfaces as SQLSTATE `23505` on `uq_darkhold_objects_unique_key` →
 **409**. There is no `SELECT` before the `INSERT`: the index is the enforcement
 point, and a pre-check is racy under concurrency. Two simultaneous signups on the
 same address resolve in the database, not in application logic.
@@ -153,20 +153,20 @@ the `if/then` invariant catching a real mistake, in the example, at runtime.
 
 ```sql
 -- ① identifier -> identity      one index hit, no scan, no join
-SELECT * FROM objects WHERE unique_key = 'user_identities:EMAIL|' || :hash AND deleted_at IS NULL;
+SELECT * FROM darkhold_objects WHERE unique_key = 'user_identities:EMAIL|' || :hash AND deleted_at IS NULL;
 
 -- ② identity.user_id -> user    primary key
-SELECT * FROM objects WHERE id = :user_id AND deleted_at IS NULL;
+SELECT * FROM darkhold_objects WHERE id = :user_id AND deleted_at IS NULL;
 
 -- ③ gate: state, block, lockout  in memory, no query
 
 -- ④ password credential          one index hit
-SELECT * FROM objects WHERE unique_key = 'user_credentials:PASSWORD||' || :user_id AND deleted_at IS NULL;
+SELECT * FROM darkhold_objects WHERE unique_key = 'user_credentials:PASSWORD||' || :user_id AND deleted_at IS NULL;
 
 -- ⑤ verify argon2id, then open a session
 ```
 
-**Three of the five steps never touch `object_index`.** `unique_key` and the
+**Three of the five steps never touch `darkhold_object_index`.** `unique_key` and the
 primary key carry them. That is the point of deriving a natural key: the hottest
 path in the system is index lookups on one column.
 
@@ -177,10 +177,10 @@ are registered.
 ### Resolve a session (middleware, hottest path)
 
 ```sql
-SELECT * FROM objects WHERE unique_key = 'user_sessions:' || :hash_token AND deleted_at IS NULL;
+SELECT * FROM darkhold_objects WHERE unique_key = 'user_sessions:' || :hash_token AND deleted_at IS NULL;
 ```
 
-One index hit, no `object_index`, no join. Then in memory: `state = ACTIVE`,
+One index hit, no `darkhold_object_index`, no join. Then in memory: `state = ACTIVE`,
 `expires_at > now()`, `absolute_expires_at > now()`, fingerprint match.
 
 **Do not update a `last_seen` field here.** It would turn every authenticated
@@ -255,7 +255,7 @@ none, and nothing else in the output changed.
 
 ## Cost model
 
-Row count in `object_index` is the cost, not table count. One fully configured
+Row count in `darkhold_object_index` is the cost, not table count. One fully configured
 user is roughly 56 index rows across 7 objects.
 
 A session write touches 10 index rows. Renewal changes 2 fields but a blind
@@ -263,14 +263,14 @@ delete-then-insert rewrites all 10 — which is why the indexer should ship
 **diff-based sync** (M3), far cheaper to build now than to retrofit.
 
 Partial index predicates keep this affordable: a row with only `type_string` set
-touches PK + `ix_idx_string` + `ix_idx_object` — 3 index writes, not 9. One wide
+touches PK + `ix_darkhold_idx_string` + `ix_darkhold_idx_object` — 3 index writes, not 9. One wide
 table with six typed columns is not the write disaster it looks like.
 
 ## Retention
 
 `user_histories` and `user_tokens` grow without bound in the same physical table
 as content. Consumed and expired `user_tokens` need a sweeper that hard-deletes
-them; histories need a retention policy and, past a threshold, `objects`
+them; histories need a retention policy and, past a threshold, `darkhold_objects`
 partitioned by `schema_key`.
 
 ## Status
@@ -287,9 +287,9 @@ Not implemented — the example uses documented stand-ins and says so:
 
 | Missing | Milestone | Stand-in in the example |
 | --- | --- | --- |
-| Object service (validate → derive key → write) | M2 | `objectWriter` inserts into `objects` directly |
+| Object service (validate → derive key → write) | M2 | `objectWriter` inserts into `darkhold_objects` directly |
 | `Compile()` — projections from `x-` annotations | M1 | `authProjections`, hand-written |
-| The indexer — populating `object_index` | M3 | nothing; every read uses `unique_key` or the PK |
+| The indexer — populating `darkhold_object_index` | M3 | nothing; every read uses `unique_key` or the PK |
 | Query language — filter, sort, paginate | M4 | raw SQL where a listing is needed |
 | Lockout ladder, MFA, OIDC, renewal, theft detection | — | not built; the shapes are documented above |
 
@@ -306,11 +306,11 @@ These are unresolved, not oversights:
 3. **Admin search by name is blocked** by `encrypted_profile`. Options: a blind
    index (HMAC of normalized name tokens, equality-only), decrypt-on-read for
    small pages, or drop the feature.
-4. **Optimistic locking is unused.** `objects.version` exists and nothing reads
+4. **Optimistic locking is unused.** `darkhold_objects.version` exists and nothing reads
    it. Concurrent failed logins incrementing `lockout.failed_count` will lose
    updates without it.
 5. **Sessions and tokens may not belong in this store.** Both are TTL'd and
    high-churn; Redis is the natural home. Keeping them as objects is simpler but
-   pollutes `objects` and costs index writes on every session change.
+   pollutes `darkhold_objects` and costs index writes on every session change.
 6. **HMAC key rotation** requires decrypting `encrypted_profile` to recover raw
    identifiers and re-hash them. Plan it before the first rotation, not during.

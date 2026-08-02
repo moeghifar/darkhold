@@ -44,7 +44,19 @@ var discover = sync.OnceValues(func() (*migrate.Migrations, error) {
 // Name is the single migration Darkhold ships. The whole schema is one up file
 // and one down file so a host can copy the pair into its own migrations
 // directory and run it with whatever tool it already uses.
-const Name = "00001_darkhold"
+//
+// The timestamp prefix is not decoration. bun identifies a migration by its
+// numeric prefix alone — `00001_init` and `00001_darkhold` are both named
+// "00001". A host that already applied its own `00001` and then folds Darkhold
+// in would have Darkhold's migration treated as already applied: zero
+// statements run, no error reported, and the tables silently absent until the
+// first query fails. A 14-digit timestamp cannot collide with a host's
+// hand-numbered sequence.
+const Name = "20260802000001_darkhold"
+
+// Prefix is the numeric identity bun derives from Name. A host merging
+// registries can check for a clash against its own migrations.
+const Prefix = "20260802000001"
 
 // SQL returns the schema as two copyable files: everything Darkhold needs, and
 // its exact reverse.

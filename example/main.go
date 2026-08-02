@@ -287,7 +287,7 @@ func runAuth(ctx context.Context, db *bun.DB) error {
 		SchemaKey string `bun:"schema_key"`
 		N         int    `bun:"n"`
 	}
-	err = db.NewRaw(`SELECT schema_key, count(*) AS n FROM objects
+	err = db.NewRaw(`SELECT schema_key, count(*) AS n FROM darkhold_objects
 	                 WHERE deleted_at IS NULL GROUP BY schema_key ORDER BY schema_key`).Scan(ctx, &counts)
 	if err != nil {
 		return err
@@ -298,7 +298,7 @@ func runAuth(ctx context.Context, db *bun.DB) error {
 	}
 
 	var activities []string
-	err = db.NewRaw(`SELECT data->>'activity' FROM objects
+	err = db.NewRaw(`SELECT data->>'activity' FROM darkhold_objects
 	                 WHERE schema_key = 'user_histories' ORDER BY created_at`).Scan(ctx, &activities)
 	if err != nil {
 		return err

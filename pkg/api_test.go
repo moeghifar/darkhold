@@ -96,7 +96,7 @@ func TestRepositoryAcceptsATransaction(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.NewRaw(`SELECT count(*) FROM schemas`).Scan(ctx, &rows); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_schemas`).Scan(ctx, &rows); err != nil {
 		t.Fatalf("count: %v", err)
 	}
 	if rows != 0 {

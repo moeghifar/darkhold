@@ -20,8 +20,8 @@ func IsUniqueViolation(err error) bool {
 
 // UniqueConstraint returns the name of the violated constraint, or "".
 //
-// It distinguishes which uniqueness failed — uq_objects_unique_key is a
-// duplicate object, schemas_key_key is a duplicate content type — which the
+// It distinguishes which uniqueness failed — uq_darkhold_objects_unique_key is a
+// duplicate object, darkhold_schemas_key_key is a duplicate content type — which the
 // caller needs to produce a useful error message.
 func UniqueConstraint(err error) string {
 	return errorField(err, 'n')

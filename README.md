@@ -1,15 +1,16 @@
 # Darkhold
 
 A schema-driven, single-store headless CMS. Content lives as schema-less JSONB in
-one `objects` table; each object belongs to a content type defined in `schemas` as
+one `darkhold_objects` table; each object belongs to a content type defined in `darkhold_schemas` as
 a JSON Schema. Anything queryable is pushed — at write time, in the same
-transaction — into a typed columnar index (`object_index`), giving native
+transaction — into a typed columnar index (`darkhold_object_index`), giving native
 btree/GIN performance and DB-enforced uniqueness on dynamic fields.
 
 Three tables. The JSON Schema is the single source of truth for structure,
 validation, form rendering, indexing, uniqueness and relations.
 
 **Documentation:** [running it](docs/running.md) · [importing it](docs/embedding.md) ·
+[manual integration](docs/manual-integration.md) ·
 [users & auth use case](docs/usecase/users-and-auth.md) ·
 [concepts and status](docs/README.md)
 
@@ -28,7 +29,7 @@ tool can run them:
 
 ```go
 up, down, _ := darkhold.MigrationSQL()
-os.WriteFile("migrations/00001_darkhold_up.sql", up, 0o644)
+os.WriteFile("migrations/00001_darkhold_up.sql", up, 0o644)   // number it to fit your sequence
 os.WriteFile("migrations/00001_darkhold_down.sql", down, 0o644)
 ```
 

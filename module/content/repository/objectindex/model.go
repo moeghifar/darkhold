@@ -23,7 +23,7 @@ import (
 // There is no IsUnique field. Uniqueness lives on objects.unique_key; notes
 // mentioning an is_unique column or uq_idx_* indexes predate that decision.
 type Model struct {
-	bun.BaseModel `bun:"table:object_index,alias:i"`
+	bun.BaseModel `bun:"table:darkhold_object_index,alias:i"`
 
 	ID        int64            `bun:"id,pk,autoincrement"`
 	ObjectID  uuid.UUID        `bun:"object_id,type:uuid,notnull"`

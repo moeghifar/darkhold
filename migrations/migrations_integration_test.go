@@ -61,7 +61,7 @@ func TestSQLReturnsOneUpAndOneDownFile(t *testing.T) {
 		t.Fatalf("SQL: %v", err)
 	}
 
-	for _, want := range []string{"CREATE TABLE schemas", "CREATE TABLE objects", "CREATE TABLE object_index"} {
+	for _, want := range []string{"CREATE TABLE darkhold_schemas", "CREATE TABLE darkhold_objects", "CREATE TABLE darkhold_object_index"} {
 		if !strings.Contains(string(up), want) {
 			t.Errorf("up file is missing %q", want)
 		}
@@ -69,7 +69,11 @@ func TestSQLReturnsOneUpAndOneDownFile(t *testing.T) {
 
 	// Dropped in dependency order: object_index references objects, objects
 	// references schemas. The reverse order fails on the foreign keys.
-	dropOrder := []string{"DROP TABLE IF EXISTS object_index", "DROP TABLE IF EXISTS objects", "DROP TABLE IF EXISTS schemas"}
+	dropOrder := []string{
+		"DROP TABLE IF EXISTS darkhold_object_index",
+		"DROP TABLE IF EXISTS darkhold_objects",
+		"DROP TABLE IF EXISTS darkhold_schemas",
+	}
 	at := -1
 	for _, stmt := range dropOrder {
 		i := strings.Index(string(down), stmt)
@@ -91,7 +95,7 @@ func TestSQLReturnsOneUpAndOneDownFile(t *testing.T) {
 func TestMigrateCreatesTheThreeTables(t *testing.T) {
 	db, ctx := migrated(t)
 
-	for _, table := range []string{"schemas", "objects", "object_index"} {
+	for _, table := range []string{"darkhold_schemas", "darkhold_objects", "darkhold_object_index"} {
 		var exists bool
 		err := db.NewRaw(
 			"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = ? AND table_name = ?)",
@@ -107,8 +111,8 @@ func TestMigrateCreatesTheThreeTables(t *testing.T) {
 }
 
 // Index counts are asserted, not just presence: the guard is against a future
-// "cleanup" dropping ix_idx_uuid or ix_idx_uuid_scoped as apparent duplicates,
-// or turning uq_objects_unique_key into a plain column constraint.
+// "cleanup" dropping ix_darkhold_idx_uuid or ix_darkhold_idx_uuid_scoped as apparent duplicates,
+// or turning uq_darkhold_objects_unique_key into a plain column constraint.
 func TestIndexInventory(t *testing.T) {
 	db, ctx := migrated(t)
 
@@ -116,14 +120,16 @@ func TestIndexInventory(t *testing.T) {
 		table string
 		want  []string
 	}{
-		{"schemas", []string{"schemas_key_key", "schemas_pkey"}},
-		{"objects", []string{
-			"idx_objects_data_gin", "idx_objects_page", "objects_pkey", "uq_objects_unique_key",
+		{"darkhold_schemas", []string{"darkhold_schemas_key_key", "darkhold_schemas_pkey"}},
+		{"darkhold_objects", []string{
+			"darkhold_objects_pkey", "idx_darkhold_objects_data_gin",
+			"idx_darkhold_objects_page", "uq_darkhold_objects_unique_key",
 		}},
-		{"object_index", []string{
-			"ix_idx_bool", "ix_idx_datetime", "ix_idx_fulltext", "ix_idx_number",
-			"ix_idx_object", "ix_idx_string", "ix_idx_uuid", "ix_idx_uuid_scoped",
-			"object_index_pkey",
+		{"darkhold_object_index", []string{
+			"darkhold_object_index_pkey",
+			"ix_darkhold_idx_bool", "ix_darkhold_idx_datetime", "ix_darkhold_idx_fulltext",
+			"ix_darkhold_idx_number", "ix_darkhold_idx_object", "ix_darkhold_idx_string",
+			"ix_darkhold_idx_uuid", "ix_darkhold_idx_uuid_scoped",
 		}},
 	}
 
@@ -153,14 +159,14 @@ func TestPartialIndexPredicates(t *testing.T) {
 	db, ctx := migrated(t)
 
 	// Each of these is partial for a reason recorded in 01-data-model. A
-	// non-partial uq_objects_unique_key would stop a deleted user's email from
+	// non-partial uq_darkhold_objects_unique_key would stop a deleted user's email from
 	// ever being re-registered; a non-partial GIN index would carry every row
 	// in object_index for nothing.
 	want := map[string]string{
-		"uq_objects_unique_key": "deleted_at IS NULL",
-		"idx_objects_page":      "deleted_at IS NULL",
-		"ix_idx_fulltext":       "type_fulltext IS NOT NULL",
-		"ix_idx_uuid":           "type_uuid IS NOT NULL",
+		"uq_darkhold_objects_unique_key": "deleted_at IS NULL",
+		"idx_darkhold_objects_page":      "deleted_at IS NULL",
+		"ix_darkhold_idx_fulltext":       "type_fulltext IS NOT NULL",
+		"ix_darkhold_idx_uuid":           "type_uuid IS NOT NULL",
 	}
 
 	for index, predicate := range want {
@@ -188,7 +194,7 @@ func TestUpDownUpLeavesNoResidue(t *testing.T) {
 	var remaining int
 	err := db.NewRaw(
 		`SELECT count(*) FROM information_schema.tables
-		 WHERE table_schema = ? AND table_name IN ('schemas','objects','object_index')`,
+		 WHERE table_schema = ? AND table_name IN ('darkhold_schemas','darkhold_objects','darkhold_object_index')`,
 		pgtest.Schema(t),
 	).Scan(ctx, &remaining)
 	if err != nil {
@@ -205,7 +211,7 @@ func TestUpDownUpLeavesNoResidue(t *testing.T) {
 	var indexes int
 	err = db.NewRaw(
 		`SELECT count(*) FROM pg_indexes WHERE schemaname = ?
-		 AND tablename IN ('schemas','objects','object_index')`,
+		 AND tablename IN ('darkhold_schemas','darkhold_objects','darkhold_object_index')`,
 		pgtest.Schema(t),
 	).Scan(ctx, &indexes)
 	if err != nil {
@@ -222,7 +228,7 @@ func TestUpDownUpLeavesNoResidue(t *testing.T) {
 func TestSchemaKeyStaysReservedAfterSoftDelete(t *testing.T) {
 	db, ctx := migrated(t)
 
-	insert := `INSERT INTO schemas (key, name, json_schema) VALUES (?, ?, ?::jsonb)`
+	insert := `INSERT INTO darkhold_schemas (key, name, json_schema) VALUES (?, ?, ?::jsonb)`
 	pgtest.MustExec(t, db, insert, "users", "Users", `{"type":"object"}`)
 
 	_, err := db.ExecContext(ctx, insert, "users", "Users", `{"type":"object"}`)
@@ -230,7 +236,7 @@ func TestSchemaKeyStaysReservedAfterSoftDelete(t *testing.T) {
 		t.Fatalf("duplicate key: got %v, want a 23505 unique violation", err)
 	}
 
-	pgtest.MustExec(t, db, `UPDATE schemas SET deleted_at = now() WHERE key = 'users'`)
+	pgtest.MustExec(t, db, `UPDATE darkhold_schemas SET deleted_at = now() WHERE key = 'users'`)
 
 	_, err = db.ExecContext(ctx, insert, "users", "Users", `{"type":"object"}`)
 	if !infra.IsUniqueViolation(err) {
@@ -245,7 +251,7 @@ func TestJSONSchemaRoundTripPreservesAnnotations(t *testing.T) {
 	// the semantic content that matters: the x- annotations must survive.
 	body := `{"type":"object","properties":{"slug":{"type":"string","x-unique":true,"x-index":true},"author":{"type":"string","format":"uuid","x-ref":"users"}}}`
 	pgtest.MustExec(t, db,
-		`INSERT INTO schemas (key, name, json_schema) VALUES ('article','Article',?::jsonb)`, body)
+		`INSERT INTO darkhold_schemas (key, name, json_schema) VALUES ('article','Article',?::jsonb)`, body)
 
 	var unique, index bool
 	var ref string
@@ -253,7 +259,7 @@ func TestJSONSchemaRoundTripPreservesAnnotations(t *testing.T) {
 			(json_schema->'properties'->'slug'->>'x-unique')::bool,
 			(json_schema->'properties'->'slug'->>'x-index')::bool,
 			json_schema->'properties'->'author'->>'x-ref'
-		FROM schemas WHERE key = 'article'`).Scan(ctx, &unique, &index, &ref)
+		FROM darkhold_schemas WHERE key = 'article'`).Scan(ctx, &unique, &index, &ref)
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}
@@ -267,7 +273,7 @@ func TestObjectsRejectUnknownSchemaKey(t *testing.T) {
 	db, ctx := migrated(t)
 
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO objects (schema_key, unique_key) VALUES ('ghost','ghost:1')`)
+		`INSERT INTO darkhold_objects (schema_key, unique_key) VALUES ('ghost','ghost:1')`)
 	if err == nil {
 		t.Fatal("expected the foreign key to reject an unregistered schema_key")
 	}
@@ -281,18 +287,18 @@ func TestObjectUniqueKeyIsFreedBySoftDelete(t *testing.T) {
 	db, ctx := migrated(t)
 	seedSchema(t, db, "users")
 
-	insert := `INSERT INTO objects (schema_key, unique_key) VALUES ('users', 'users:abc')`
+	insert := `INSERT INTO darkhold_objects (schema_key, unique_key) VALUES ('users', 'users:abc')`
 	pgtest.MustExec(t, db, insert)
 
 	_, err := db.ExecContext(ctx, insert)
 	if !infra.IsUniqueViolation(err) {
 		t.Fatalf("duplicate live key: got %v, want 23505", err)
 	}
-	if got := infra.UniqueConstraint(err); got != "uq_objects_unique_key" {
-		t.Errorf("violated constraint = %q, want uq_objects_unique_key", got)
+	if got := infra.UniqueConstraint(err); got != "uq_darkhold_objects_unique_key" {
+		t.Errorf("violated constraint = %q, want uq_darkhold_objects_unique_key", got)
 	}
 
-	pgtest.MustExec(t, db, `UPDATE objects SET deleted_at = now() WHERE unique_key = 'users:abc'`)
+	pgtest.MustExec(t, db, `UPDATE darkhold_objects SET deleted_at = now() WHERE unique_key = 'users:abc'`)
 
 	if _, err := db.ExecContext(ctx, insert); err != nil {
 		t.Fatalf("after soft delete the key should be reusable, got %v", err)
@@ -320,7 +326,7 @@ func TestConcurrentDuplicateWritesProduceOneWinner(t *testing.T) {
 			defer wg.Done()
 
 			_, err := db.ExecContext(ctx,
-				`INSERT INTO objects (schema_key, unique_key) VALUES ('users','users:race')`)
+				`INSERT INTO darkhold_objects (schema_key, unique_key) VALUES ('users','users:race')`)
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -348,7 +354,7 @@ func TestObjectIndexRejectsUnknownObject(t *testing.T) {
 	db, ctx := migrated(t)
 
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_string)
+		`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_string)
 		 VALUES (?, 'users', 'state', 'string', 'ACTIVE')`, uuid.Must(uuid.NewV4()))
 	if err == nil {
 		t.Fatal("expected the foreign key to reject an unknown object_id")
@@ -364,17 +370,17 @@ func TestHardDeleteCascadesButSoftDeleteDoesNot(t *testing.T) {
 
 	id := seedObject(t, db, "users", "users:cascade")
 	pgtest.MustExec(t, db,
-		`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_string)
+		`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_string)
 		 VALUES (?, 'users', 'state', 'string', 'ACTIVE')`, id)
 
 	// Soft delete leaves index rows behind: purging them is an app-side step in
 	// M3, not a database behaviour.
-	pgtest.MustExec(t, db, `UPDATE objects SET deleted_at = now() WHERE id = ?`, id)
+	pgtest.MustExec(t, db, `UPDATE darkhold_objects SET deleted_at = now() WHERE id = ?`, id)
 	if got := countIndexRows(t, db, ctx, id); got != 1 {
 		t.Fatalf("after soft delete there are %d index rows, want 1 (purge is app-side)", got)
 	}
 
-	pgtest.MustExec(t, db, `DELETE FROM objects WHERE id = ?`, id)
+	pgtest.MustExec(t, db, `DELETE FROM darkhold_objects WHERE id = ?`, id)
 	if got := countIndexRows(t, db, ctx, id); got != 0 {
 		t.Fatalf("after hard delete there are %d index rows, want 0 (ON DELETE CASCADE)", got)
 	}
@@ -389,12 +395,12 @@ func TestTypedColumnsRoundTrip(t *testing.T) {
 		// NUMERIC, not double precision: a float64 would silently round this.
 		const big = "12345678901234567890.123"
 		pgtest.MustExec(t, db,
-			`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_number)
+			`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_number)
 			 VALUES (?, 'users', 'big', 'number', ?::numeric)`, id, big)
 
 		var got string
 		err := db.NewRaw(
-			`SELECT type_number::text FROM object_index WHERE object_id = ? AND index_key = 'big'`, id,
+			`SELECT type_number::text FROM darkhold_object_index WHERE object_id = ? AND index_key = 'big'`, id,
 		).Scan(ctx, &got)
 		if err != nil {
 			t.Fatalf("read back: %v", err)
@@ -406,12 +412,12 @@ func TestTypedColumnsRoundTrip(t *testing.T) {
 
 	t.Run("datetime keeps the instant across offsets", func(t *testing.T) {
 		pgtest.MustExec(t, db,
-			`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_datetime)
+			`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_datetime)
 			 VALUES (?, 'users', 'at', 'datetime', ?::timestamptz)`, id, "2026-08-02T07:00:00+07:00")
 
 		var got time.Time
 		err := db.NewRaw(
-			`SELECT type_datetime FROM object_index WHERE object_id = ? AND index_key = 'at'`, id,
+			`SELECT type_datetime FROM darkhold_object_index WHERE object_id = ? AND index_key = 'at'`, id,
 		).Scan(ctx, &got)
 		if err != nil {
 			t.Fatalf("read back: %v", err)
@@ -425,12 +431,12 @@ func TestTypedColumnsRoundTrip(t *testing.T) {
 
 	t.Run("fulltext matches through the tsvector column", func(t *testing.T) {
 		pgtest.MustExec(t, db,
-			`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_fulltext)
+			`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_fulltext)
 			 VALUES (?, 'users', 'name', 'fulltext', to_tsvector('simple', ?))`, id, "M Ghiyast")
 
 		var matches int
 		err := db.NewRaw(
-			`SELECT count(*) FROM object_index
+			`SELECT count(*) FROM darkhold_object_index
 			 WHERE object_id = ? AND type_fulltext @@ to_tsquery('simple', 'ghiyast')`, id,
 		).Scan(ctx, &matches)
 		if err != nil {
@@ -443,12 +449,12 @@ func TestTypedColumnsRoundTrip(t *testing.T) {
 
 	t.Run("zero survives as a value, absent produces no row", func(t *testing.T) {
 		pgtest.MustExec(t, db,
-			`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_number)
+			`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_number)
 			 VALUES (?, 'users', 'failed_count', 'number', 0)`, id)
 
 		var isNull bool
 		err := db.NewRaw(
-			`SELECT type_number IS NULL FROM object_index
+			`SELECT type_number IS NULL FROM darkhold_object_index
 			 WHERE object_id = ? AND index_key = 'failed_count'`, id,
 		).Scan(ctx, &isNull)
 		if err != nil {
@@ -460,7 +466,7 @@ func TestTypedColumnsRoundTrip(t *testing.T) {
 	})
 }
 
-// The trailing `id DESC` on idx_objects_page is what makes cursor pagination
+// The trailing `id DESC` on idx_darkhold_objects_page is what makes cursor pagination
 // correct. Without it, rows sharing a created_at are dropped or repeated at page
 // boundaries — which is precisely what a bulk insert produces.
 func TestCursorPaginationOverIdenticalTimestamps(t *testing.T) {
@@ -476,7 +482,7 @@ func TestCursorPaginationOverIdenticalTimestamps(t *testing.T) {
 	}
 	// One transaction, one now(): every row shares a created_at.
 	pgtest.MustExec(t, db,
-		`INSERT INTO objects (schema_key, unique_key, created_at) VALUES `+strings.Join(values, ","),
+		`INSERT INTO darkhold_objects (schema_key, unique_key, created_at) VALUES `+strings.Join(values, ","),
 		args...)
 
 	seen := make(map[string]bool, total)
@@ -495,7 +501,7 @@ func TestCursorPaginationOverIdenticalTimestamps(t *testing.T) {
 
 		q := db.NewSelect().
 			ColumnExpr("id, created_at").
-			TableExpr("objects").
+			TableExpr("darkhold_objects").
 			Where("schema_key = ? AND deleted_at IS NULL", "users").
 			OrderExpr("created_at DESC, id DESC").
 			Limit(20)
@@ -542,15 +548,15 @@ func TestListingQueryUsesThePageIndex(t *testing.T) {
 		args = append(args, fmt.Sprintf("users:plan-%04d", i))
 	}
 	pgtest.MustExec(t, db,
-		`INSERT INTO objects (schema_key, unique_key) VALUES `+strings.Join(values, ","), args...)
-	pgtest.MustExec(t, db, `ANALYZE objects`)
+		`INSERT INTO darkhold_objects (schema_key, unique_key) VALUES `+strings.Join(values, ","), args...)
+	pgtest.MustExec(t, db, `ANALYZE darkhold_objects`)
 
 	plan := explain(t, db, ctx,
-		`SELECT id FROM objects WHERE schema_key = 'users' AND deleted_at IS NULL
+		`SELECT id FROM darkhold_objects WHERE schema_key = 'users' AND deleted_at IS NULL
 		 ORDER BY created_at DESC, id DESC LIMIT 20`)
 
-	if !strings.Contains(plan, "idx_objects_page") {
-		t.Errorf("listing did not use idx_objects_page:\n%s", plan)
+	if !strings.Contains(plan, "idx_darkhold_objects_page") {
+		t.Errorf("listing did not use idx_darkhold_objects_page:\n%s", plan)
 	}
 	// A Sort node means the index order was not usable — which is what happens
 	// if the trailing id DESC is dropped.
@@ -576,21 +582,21 @@ func TestRelationLookupUsesAUUIDIndex(t *testing.T) {
 			target = owner
 		}
 		pgtest.MustExec(t, db,
-			`INSERT INTO object_index (object_id, schema_key, index_key, value_type, type_uuid)
+			`INSERT INTO darkhold_object_index (object_id, schema_key, index_key, value_type, type_uuid)
 			 VALUES (?, 'users', 'user_id', 'uuid', ?)`, id, target)
 	}
-	pgtest.MustExec(t, db, `ANALYZE object_index`)
+	pgtest.MustExec(t, db, `ANALYZE darkhold_object_index`)
 
 	unscoped := explain(t, db, ctx,
-		`SELECT object_id FROM object_index WHERE index_key = 'user_id' AND type_uuid = '`+owner.String()+`'`)
-	if !strings.Contains(unscoped, "ix_idx_uuid") {
+		`SELECT object_id FROM darkhold_object_index WHERE index_key = 'user_id' AND type_uuid = '`+owner.String()+`'`)
+	if !strings.Contains(unscoped, "ix_darkhold_idx_uuid") {
 		t.Errorf("unscoped relation lookup used no uuid index:\n%s", unscoped)
 	}
 
 	scoped := explain(t, db, ctx,
-		`SELECT object_id FROM object_index
+		`SELECT object_id FROM darkhold_object_index
 		 WHERE schema_key = 'users' AND index_key = 'user_id' AND type_uuid = '`+owner.String()+`'`)
-	if !strings.Contains(scoped, "ix_idx_uuid") {
+	if !strings.Contains(scoped, "ix_darkhold_idx_uuid") {
 		t.Errorf("scoped relation lookup used no uuid index:\n%s", scoped)
 	}
 }
@@ -608,7 +614,7 @@ func explain(t *testing.T, db *bun.DB, ctx context.Context, query string) string
 func seedSchema(t *testing.T, db bun.IDB, key string) {
 	t.Helper()
 	pgtest.MustExec(t, db,
-		`INSERT INTO schemas (key, name, json_schema) VALUES (?, ?, '{"type":"object"}'::jsonb)`,
+		`INSERT INTO darkhold_schemas (key, name, json_schema) VALUES (?, ?, '{"type":"object"}'::jsonb)`,
 		key, key)
 }
 
@@ -617,7 +623,7 @@ func seedObject(t *testing.T, db bun.IDB, schemaKey, uniqueKey string) uuid.UUID
 
 	var id uuid.UUID
 	err := db.NewRaw(
-		`INSERT INTO objects (schema_key, unique_key) VALUES (?, ?) RETURNING id`,
+		`INSERT INTO darkhold_objects (schema_key, unique_key) VALUES (?, ?) RETURNING id`,
 		schemaKey, uniqueKey,
 	).Scan(context.Background(), &id)
 	if err != nil {
@@ -630,7 +636,7 @@ func countIndexRows(t *testing.T, db *bun.DB, ctx context.Context, objectID uuid
 	t.Helper()
 
 	var n int
-	if err := db.NewRaw(`SELECT count(*) FROM object_index WHERE object_id = ?`, objectID).Scan(ctx, &n); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_object_index WHERE object_id = ?`, objectID).Scan(ctx, &n); err != nil {
 		t.Fatalf("count index rows: %v", err)
 	}
 	return n

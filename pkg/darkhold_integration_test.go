@@ -71,7 +71,7 @@ func migratedHost(t *testing.T) (*bun.DB, context.Context) {
 func TestHostRunsDarkholdDDLInItsOwnMigrator(t *testing.T) {
 	db, ctx := migratedHost(t)
 
-	for _, table := range []string{"schemas", "objects", "object_index", "host_invoices"} {
+	for _, table := range []string{"darkhold_schemas", "darkhold_objects", "darkhold_object_index", "host_invoices"} {
 		var exists bool
 		err := db.NewRaw(
 			"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = ? AND table_name = ?)",
@@ -155,7 +155,7 @@ func TestHostTransactionRollbackUndoesDarkholdWrites(t *testing.T) {
 	}
 
 	var schemas, invoices int
-	if err := db.NewRaw(`SELECT count(*) FROM schemas`).Scan(ctx, &schemas); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_schemas`).Scan(ctx, &schemas); err != nil {
 		t.Fatalf("count schemas: %v", err)
 	}
 	if err := db.NewRaw(`SELECT count(*) FROM host_invoices`).Scan(ctx, &invoices); err != nil {
@@ -204,7 +204,7 @@ func TestSyncSchemasIsIdempotent(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.NewRaw(`SELECT count(*) FROM schemas`).Scan(ctx, &rows); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_schemas`).Scan(ctx, &rows); err != nil {
 		t.Fatalf("count: %v", err)
 	}
 	if rows != len(first) {
@@ -271,7 +271,7 @@ func TestRegisterBumpsVersionInPlace(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.NewRaw(`SELECT count(*) FROM schemas WHERE key = 'article'`).Scan(ctx, &rows); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_schemas WHERE key = 'article'`).Scan(ctx, &rows); err != nil {
 		t.Fatalf("count: %v", err)
 	}
 	if rows != 1 {
@@ -292,7 +292,7 @@ func TestSyncRejectsAnInvalidSchemaBeforeWriting(t *testing.T) {
 	}
 
 	var rows int
-	if err := db.NewRaw(`SELECT count(*) FROM schemas WHERE key = 'broken'`).Scan(ctx, &rows); err != nil {
+	if err := db.NewRaw(`SELECT count(*) FROM darkhold_schemas WHERE key = 'broken'`).Scan(ctx, &rows); err != nil {
 		t.Fatalf("count: %v", err)
 	}
 	if rows != 0 {

@@ -16,13 +16,13 @@
 -- ---------------------------------------------------------------------------
 --
 -- `key` is fully UNIQUE, not partial, unlike every other unique constraint in
--- this design: objects.schema_key REFERENCES schemas(key), and Postgres will
+-- this design: objects.schema_key REFERENCES darkhold_schemas(key), and Postgres will
 -- not accept a partial unique index as a foreign-key target. The consequence is
 -- intended — a soft-deleted content type's key is never reusable, so recreating
 -- `users` after deleting it conflicts rather than silently adopting the
 -- orphaned objects.
 
-CREATE TABLE schemas (
+CREATE TABLE darkhold_schemas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     key         TEXT NOT NULL UNIQUE,
     name        TEXT NOT NULL,
@@ -42,9 +42,9 @@ CREATE TABLE schemas (
 -- 2. objects — content payload, current state only
 -- ---------------------------------------------------------------------------
 
-CREATE TABLE objects (
+CREATE TABLE darkhold_objects (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    schema_key  TEXT NOT NULL REFERENCES schemas(key),
+    schema_key  TEXT NOT NULL REFERENCES darkhold_schemas(key),
     unique_key  TEXT NOT NULL,
     data        JSONB NOT NULL DEFAULT '{}',
     status      TEXT  NOT NULL DEFAULT 'draft',
@@ -58,19 +58,19 @@ CREATE TABLE objects (
 
 -- PARTIAL, not a column-level UNIQUE. Soft-deleted rows must not hold their key
 -- hostage, or a deleted user's email could never be re-registered.
-CREATE UNIQUE INDEX uq_objects_unique_key ON objects(unique_key) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_darkhold_objects_unique_key ON darkhold_objects(unique_key) WHERE deleted_at IS NULL;
 
 --bun:split
 
 -- The trailing `id DESC` is mandatory, not cosmetic: created_at is not unique,
 -- and keyset pagination over a non-unique key silently drops or repeats rows at
 -- page boundaries. Serves listing, offset pagination and cursor pagination alike.
-CREATE INDEX idx_objects_page ON objects(schema_key, created_at DESC, id DESC)
+CREATE INDEX idx_darkhold_objects_page ON darkhold_objects(schema_key, created_at DESC, id DESC)
     WHERE deleted_at IS NULL;
 
 --bun:split
 
-CREATE INDEX idx_objects_data_gin ON objects USING GIN (data jsonb_path_ops);
+CREATE INDEX idx_darkhold_objects_data_gin ON darkhold_objects USING GIN (data jsonb_path_ops);
 
 --bun:split
 
@@ -82,9 +82,9 @@ CREATE INDEX idx_objects_data_gin ON objects USING GIN (data jsonb_path_ops);
 -- 1 object -> N rows, one per indexed field path. Exactly one typed column is
 -- populated per row, selected by value_type.
 
-CREATE TABLE object_index (
+CREATE TABLE darkhold_object_index (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    object_id   UUID NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+    object_id   UUID NOT NULL REFERENCES darkhold_objects(id) ON DELETE CASCADE,
     schema_key  TEXT NOT NULL,
     index_key   TEXT NOT NULL,
     value_type  TEXT NOT NULL,
@@ -99,42 +99,42 @@ CREATE TABLE object_index (
 
 --bun:split
 
-CREATE INDEX ix_idx_string ON object_index(schema_key, index_key, type_string) WHERE type_string IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_string ON darkhold_object_index(schema_key, index_key, type_string) WHERE type_string IS NOT NULL;
 
 --bun:split
 
-CREATE INDEX ix_idx_bool ON object_index(schema_key, index_key, type_bool) WHERE type_bool IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_bool ON darkhold_object_index(schema_key, index_key, type_bool) WHERE type_bool IS NOT NULL;
 
 --bun:split
 
 -- Trailing object_id on the two sortable types only: keyset pagination needs the
 -- tiebreaker resolvable from the index. Widening string/bool/uuid would buy
 -- nothing and cost writes.
-CREATE INDEX ix_idx_number ON object_index(schema_key, index_key, type_number, object_id) WHERE type_number IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_number ON darkhold_object_index(schema_key, index_key, type_number, object_id) WHERE type_number IS NOT NULL;
 
 --bun:split
 
-CREATE INDEX ix_idx_datetime ON object_index(schema_key, index_key, type_datetime, object_id) WHERE type_datetime IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_datetime ON darkhold_object_index(schema_key, index_key, type_datetime, object_id) WHERE type_datetime IS NOT NULL;
 
 --bun:split
 
 -- Unscoped on purpose: omitting schema_key is what makes the whole related graph
 -- fetchable in one scan (index_key='user_id' AND type_uuid=:uid returns
 -- identities, credentials, sessions and histories together).
-CREATE INDEX ix_idx_uuid ON object_index(index_key, type_uuid) WHERE type_uuid IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_uuid ON darkhold_object_index(index_key, type_uuid) WHERE type_uuid IS NOT NULL;
 
 --bun:split
 
 -- The scoped twin, for when one type is wanted. Keep both; let the planner choose.
-CREATE INDEX ix_idx_uuid_scoped ON object_index(schema_key, index_key, type_uuid) WHERE type_uuid IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_uuid_scoped ON darkhold_object_index(schema_key, index_key, type_uuid) WHERE type_uuid IS NOT NULL;
 
 --bun:split
 
 -- Partial: most rows have type_fulltext IS NULL, and without the predicate the
 -- GIN index would carry every row in the table for nothing.
-CREATE INDEX ix_idx_fulltext ON object_index USING GIN (type_fulltext) WHERE type_fulltext IS NOT NULL;
+CREATE INDEX ix_darkhold_idx_fulltext ON darkhold_object_index USING GIN (type_fulltext) WHERE type_fulltext IS NOT NULL;
 
 --bun:split
 
 -- Serves DELETE FROM object_index WHERE object_id = :id, run on every write.
-CREATE INDEX ix_idx_object ON object_index(object_id);
+CREATE INDEX ix_darkhold_idx_object ON darkhold_object_index(object_id);

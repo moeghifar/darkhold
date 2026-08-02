@@ -11,7 +11,7 @@ import (
 
 // Model is a row of the objects table.
 type Model struct {
-	bun.BaseModel `bun:"table:objects,alias:o"`
+	bun.BaseModel `bun:"table:darkhold_objects,alias:o"`
 
 	ID        uuid.UUID `bun:"id,pk,type:uuid,default:gen_random_uuid()" json:"id"`
 	SchemaKey string    `bun:"schema_key,notnull"                       json:"schema_key"`
