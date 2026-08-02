@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["user_id", "activity", "occurred_at"],
+  "additionalProperties": false,
+  "properties": {
+    "user_id":    { "type": ["string", "null"], "format": "uuid", "x-ref": "users", "x-index": true },
+    "session_id": { "type": ["string", "null"], "format": "uuid", "x-ref": "user_sessions", "x-index": true },
+    "actor_id":   { "type": ["string", "null"], "format": "uuid", "x-ref": "users", "x-index": true,
+                    "description": "admin who performed it; null = the user themselves" },
+    "activity":   { "type": "string", "x-index": true,
+                    "enum": ["LOGIN_ATTEMPT", "LOGIN_SUCCESS", "LOGIN_FAILED",
+                             "MFA_CHALLENGED", "MFA_PASSED", "MFA_FAILED",
+                             "SESSION_RENEWED", "SESSION_THEFT_DETECTED", "LOGOUT",
+                             "PASSWORD_CHANGED", "IDENTITY_ADDED", "IDENTITY_VERIFIED",
+                             "OIDC_LINKED", "OIDC_UNLINKED",
+                             "ACCOUNT_ACTIVATED", "ACCOUNT_BLOCKED", "ACCOUNT_UNBLOCKED",
+                             "USER_CREATED", "USER_UPDATED", "USER_REMOVED"] },
+    "outcome":     { "type": "string", "enum": ["SUCCESS", "FAILURE"], "x-index": true },
+    "occurred_at": { "type": "string", "format": "date-time", "x-index": true },
+    "ip":          { "type": ["string", "null"], "x-index": true },
+    "metadata":    { "type": "object",
+                     "description": "agent, device, geo, failure_reason, oidc provider — never indexed" }
+  }
+}

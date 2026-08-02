@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["kind", "hash", "expires_at", "state"],
+  "additionalProperties": false,
+  "properties": {
+    "user_id":     { "type": ["string", "null"], "format": "uuid", "x-ref": "users", "x-index": true },
+    "kind":        { "type": "string",
+                     "enum": ["ACTIVATION", "PASSWORD_RESET", "OTP", "MFA_CHALLENGE"],
+                     "x-index": true, "x-unique": true },
+    "hash":        { "type": "string", "x-index": true, "x-unique": true },
+    "state":       { "type": "string", "enum": ["PENDING", "CONSUMED", "EXPIRED"], "x-index": true },
+    "expires_at":  { "type": "string", "format": "date-time", "x-index": true },
+    "consumed_at": { "type": ["string", "null"], "format": "date-time", "x-index": true },
+    "attempts":    { "type": "integer", "minimum": 0, "x-index": true },
+    "metadata":    { "type": "object", "description": "delivery channel, destination hash" }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["user_id", "hash_session_token", "state", "expires_at", "absolute_expires_at"],
+  "additionalProperties": false,
+  "properties": {
+    "user_id":    { "type": "string", "format": "uuid", "x-ref": "users", "x-index": true },
+    "history_id": { "type": ["string", "null"], "format": "uuid", "x-ref": "user_histories", "x-index": true },
+
+    "hash_session_token": { "type": "string", "x-index": true, "x-unique": true },
+    "hash_renewal_token": { "type": "string", "x-index": true },
+    "prev_renewal_hash":  { "type": ["string", "null"], "x-index": true,
+                            "description": "previous generation — presented ⇒ token theft" },
+    "renewal_generation": { "type": "integer", "minimum": 0, "x-index": true },
+
+    "state":       { "type": "string",
+                     "enum": ["PENDING_MFA", "ACTIVE", "REVOKED", "EXPIRED"], "x-index": true },
+    "auth_method": { "type": "string",
+                     "enum": ["email_pass", "phone_pass", "email_otp", "oidc", "passkey"], "x-index": true },
+    "factors_completed": { "type": "array", "items": { "type": "string" } },
+
+    "renewed_at":          { "type": ["string", "null"], "format": "date-time", "x-index": true },
+    "expires_at":          { "type": "string", "format": "date-time", "x-index": true },
+    "absolute_expires_at": { "type": "string", "format": "date-time", "x-index": true },
+    "revoked_at":          { "type": ["string", "null"], "format": "date-time", "x-index": true },
+    "revoked_reason":      { "type": ["string", "null"], "x-index": true },
+
+    "client_fingerprint": { "type": ["string", "null"],
+                            "description": "HMAC(ip_prefix + user_agent) — binding check", "x-index": true },
+    "metadata": { "type": "object", "description": "ip, agent, device label — never indexed" }
+  }
+}

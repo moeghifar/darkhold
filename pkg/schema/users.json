@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["state", "policy"],
+  "additionalProperties": false,
+  "properties": {
+    "encrypted_profile": {
+      "type": "string",
+      "description": "AEAD ciphertext of {name, phone_raw, email_raw, dob, …}. NEVER x-index."
+    },
+
+    "state": {
+      "type": "string",
+      "enum": ["PENDING_ACTIVATION", "ACTIVE", "INACTIVE", "BLOCKED"],
+      "x-index": true
+    },
+    "activated_at": { "type": ["string", "null"], "format": "date-time", "x-index": true },
+
+    "block": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "kind":          { "type": "string", "enum": ["TEMPORARY", "PERMANENT"], "x-index": true },
+        "reason":        { "type": "string", "x-index": true },
+        "blocked_at":    { "type": "string", "format": "date-time", "x-index": true },
+        "blocked_until": { "type": ["string", "null"], "format": "date-time", "x-index": true },
+        "blocked_by":    { "type": ["string", "null"], "format": "uuid", "x-index": true },
+        "strikes":       { "type": "integer", "minimum": 0, "x-index": true },
+        "trail": {
+          "type": "array",
+          "description": "prior blocks — drives escalation; never indexed",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reason":      { "type": "string" },
+              "kind":        { "type": "string" },
+              "blocked_at":  { "type": "string", "format": "date-time" },
+              "released_at": { "type": ["string", "null"], "format": "date-time" }
+            }
+          }
+        }
+      },
+      "required": ["kind", "reason", "blocked_at", "strikes"]
+    },
+
+    "lockout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failed_count":   { "type": "integer", "minimum": 0, "x-index": true },
+        "last_failed_at": { "type": ["string", "null"], "format": "date-time", "x-index": true },
+        "locked_until":   { "type": ["string", "null"], "format": "date-time", "x-index": true }
+      },
+      "required": ["failed_count"]
+    },
+
+    "policy": {
+      "type": "object",
+      "description": "per-user overrides; service falls back to system defaults when absent",
+      "additionalProperties": false,
+      "properties": {
+        "max_failed_attempts": { "type": "integer", "minimum": 1, "default": 5 },
+        "lockout_ladder": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["5m", "30m", "6h", "24h", "PERMANENT"]
+        },
+        "max_sessions": { "type": "integer", "minimum": 1, "default": 3 },
+        "session_ttl":  { "type": "string", "default": "12h" },
+        "renewal_ttl":  { "type": "string", "default": "30d" },
+        "require_mfa":  { "type": "boolean", "default": false }
+      }
+    }
+  },
+
+  "allOf": [
+    {
+      "if":   { "properties": { "state": { "const": "BLOCKED" } }, "required": ["state"] },
+      "then": { "required": ["block"], "properties": { "block": { "type": "object" } } }
+    },
+    {
+      "if":   { "properties": { "state": { "const": "ACTIVE" } }, "required": ["state"] },
+      "then": { "required": ["activated_at"] }
+    }
+  ]
+}

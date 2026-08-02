@@ -1,0 +1,9 @@
+.specify
+.env
+
+# Specs and task cards live in the brain vault, never in the repo. Kept as a
+# guard in case a local copy is ever pulled in.
+backlog/
+
+# Build output of `make build`.
+/darkhold

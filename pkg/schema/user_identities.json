@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["user_id", "kind", "hash", "state"],
+  "additionalProperties": false,
+  "properties": {
+    "user_id":     { "type": "string", "format": "uuid", "x-ref": "users", "x-index": true },
+    "kind":        { "type": "string", "enum": ["EMAIL", "PHONE"], "x-index": true, "x-unique": true },
+    "hash":        { "type": "string", "description": "HMAC-SHA256(normalized_value, k_ident), hex",
+                     "x-index": true, "x-unique": true },
+    "is_primary":  { "type": "boolean", "x-index": true },
+    "state":       { "type": "string", "enum": ["ACTIVE", "REVOKED"], "x-index": true },
+    "verified_at": { "type": ["string", "null"], "format": "date-time", "x-index": true },
+    "key_version": { "type": "integer", "description": "HMAC key generation, for rotation", "x-index": true }
+  }
+}
