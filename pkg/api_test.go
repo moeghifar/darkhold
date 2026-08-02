@@ -130,6 +130,64 @@ func TestRowModelsAreQueryable(t *testing.T) {
 	}
 }
 
+// ValidateSchema is step 5 of the manual-integration guide — the call hosts make
+// instead of reimplementing validation. It needs no database.
+func TestValidateSchema(t *testing.T) {
+	valid := []string{
+		`{"type":"object"}`,
+		`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`,
+		// x- annotations are unknown keywords to the validator and must be ignored.
+		`{"type":"object","properties":{"slug":{"type":"string","x-unique":true,"x-index":true}}}`,
+		// The users schema, with its allOf/if/then invariants.
+		string(builtin(t, "users")),
+	}
+	for _, body := range valid {
+		if err := darkhold.ValidateSchema([]byte(body)); err != nil {
+			t.Errorf("valid schema rejected: %v\n%s", err, body)
+		}
+	}
+
+	invalid := []struct{ name, body string }{
+		{"empty", ``},
+		{"whitespace only", "  \n\t "},
+		{"truncated json", `{"type":"object"`},
+		{"type is not a schema type", `{"type": 42}`},
+		{"properties is not an object", `{"type":"object","properties":true}`},
+	}
+	for _, tc := range invalid {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := darkhold.ValidateSchema([]byte(tc.body)); err == nil {
+				t.Fatal("expected rejection")
+			}
+		})
+	}
+}
+
+// ValidatePayload is the other half: does an instance satisfy a content type?
+func TestValidatePayload(t *testing.T) {
+	schema := []byte(`{
+		"type":"object",
+		"required":["slug"],
+		"additionalProperties":false,
+		"properties":{"slug":{"type":"string"},"count":{"type":"integer"}}
+	}`)
+
+	if err := darkhold.ValidatePayload(schema, []byte(`{"slug":"a","count":3}`)); err != nil {
+		t.Errorf("valid payload rejected: %v", err)
+	}
+
+	for _, bad := range []string{
+		`{"count":3}`,              // missing required
+		`{"slug":"a","extra":1}`,   // additionalProperties false
+		`{"slug":1}`,               // wrong type
+		`{"slug":"a","count":1.5}`, // 1.5 is not an integer
+	} {
+		if err := darkhold.ValidatePayload(schema, []byte(bad)); err == nil {
+			t.Errorf("expected rejection for %s", bad)
+		}
+	}
+}
+
 func TestMigrationSQLIsCopyable(t *testing.T) {
 	up, down, err := darkhold.MigrationSQL()
 	if err != nil {

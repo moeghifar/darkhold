@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The guards in this repo only protect anything if they actually run: the
+# architecture tests (library-first constraints, import graph), the
+# migration-adoption regression, and the race detector.
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: darkhold
+          POSTGRES_PASSWORD: darkhold
+          POSTGRES_DB: darkhold
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U darkhold"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Formatting
+        run: make fmt
+
+      - name: Dependencies are tidy
+        run: make tidy
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build (default and production tags)
+        run: |
+          go build ./...
+          go build -tags libgo_envy_slim ./...
+
+      - name: Tests with the race detector
+        run: make test-integration
+
+      # The example host application is the proof that embedding still works.
+      # If the library stops being importable, this fails.
+      - name: Example host application
+        run: make example

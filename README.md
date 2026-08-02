@@ -168,4 +168,9 @@ docs/             how to run it, how to import it
 example/          a runnable host application — main.go, app/, migrations/
 ```
 
+## License
+
+[Apache License 2.0](LICENSE) — see [NOTICE](NOTICE) for the third-party modules
+Darkhold depends on.
+
 Conventions, layer boundaries and the release gate are in [AGENTS.md](AGENTS.md).
