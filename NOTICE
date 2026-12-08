@@ -1,0 +1,20 @@
+Darkhold
+Copyright 2026 M Ghiyast Farisi
+
+This product is licensed under the Apache License, Version 2.0.
+
+Darkhold depends on, but does not vendor or redistribute, the following
+third-party Go modules. They are resolved by the Go module system at build time
+and remain under their own licenses:
+
+  - github.com/moeghifar/libgo — Apache License 2.0
+  - github.com/uptrace/bun (and dialect/pgdialect, driver/pgdriver) — BSD 2-Clause
+  - github.com/santhosh-tekuri/jsonschema/v6 — Apache License 2.0
+  - github.com/goccy/go-json — MIT License
+  - github.com/flexstack/uuid — MIT License
+  - github.com/joho/godotenv — MIT License
+  - golang.org/x/crypto — BSD 3-Clause
+  - go.opentelemetry.io/otel — Apache License 2.0
+
+The JSON Schema documents under pkg/schema/ describe content types and are part
+of this product.
