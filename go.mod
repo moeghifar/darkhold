@@ -1,16 +1,16 @@
 module github.com/moeghifar/darkhold
 
-go 1.26.5
+go 1.27.4
 
 require (
 	github.com/flexstack/uuid v1.1.0
-	github.com/goccy/go-json v0.10.6
-	github.com/moeghifar/libgo v0.0.0-20260210090213-f5afbab3b3cb
-	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
-	github.com/uptrace/bun v1.2.18
-	github.com/uptrace/bun/dialect/pgdialect v1.2.18
-	github.com/uptrace/bun/driver/pgdriver v1.2.18
-	golang.org/x/crypto v0.54.0
+	github.com/goccy/go-json v0.12.0
+	github.com/moeghifar/libgo v0.6.1
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	github.com/uptrace/bun v1.3.0
+	github.com/uptrace/bun/dialect/pgdialect v1.3.0
+	github.com/uptrace/bun/driver/pgdriver v1.3.0
+	golang.org/x/crypto v0.59.0
 )
 
 require (
@@ -23,7 +23,7 @@ require (
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
 	go.opentelemetry.io/otel v1.40.0 // indirect
 	go.opentelemetry.io/otel/trace v1.40.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/text v0.40.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 	mellium.im/sasl v0.3.2 // indirect
 )
