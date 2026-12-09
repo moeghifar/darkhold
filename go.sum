@@ -14,8 +14,8 @@ github.com/jinzhu/inflection v1.0.0 h1:K317FqzuhWc8YvSVlFMCCUb36O/S9MCKRDI7QkRKD
 github.com/jinzhu/inflection v1.0.0/go.mod h1:h+uFLlag+Qp1Va5pdKtLDYj+kHp5pxUVkryuEj+Srlc=
 github.com/joho/godotenv v1.5.1 h1:7eLL/+HRGLY0ldzfGMeQkb7vMd0as4CfYvUVzLqw0N0=
 github.com/joho/godotenv v1.5.1/go.mod h1:f4LDr5Voq0i2e/R5DDNOoa2zzDfwtkZa6DnEwAbqwq4=
-github.com/moeghifar/libgo v0.6.1 h1:4MIiKcxQFuyJ7T9nTo70ZwG6ljRYTu/OyI+w077Pwh0=
-github.com/moeghifar/libgo v0.6.1/go.mod h1:cqEMgkau/lTbQH+0jUz5STtx3keLJUq91tcgs4CXWYU=
+github.com/moeghifar/libgo v0.6.2 h1:pS0cPCiDauFT25vt1JRALViADXoigOqH1G8gVaoN9gs=
+github.com/moeghifar/libgo v0.6.2/go.mod h1:bDRHtEepSkyOWnd+bxliFt0ie9hox0YAbmsJ0FFBNdU=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/puzpuzpuz/xsync/v3 v3.5.1 h1:GJYJZwO6IdxN/IKbneznS6yPkVC+c3zyY/j19c++5Fg=
