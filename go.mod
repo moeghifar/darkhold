@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/flexstack/uuid v1.1.0
 	github.com/goccy/go-json v0.12.0
-	github.com/moeghifar/libgo v0.6.3
+	github.com/moeghifar/libgo v0.6.4
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/uptrace/bun v1.3.0
 	github.com/uptrace/bun/dialect/pgdialect v1.3.0
